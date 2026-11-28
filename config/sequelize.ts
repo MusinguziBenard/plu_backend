@@ -1,37 +1,56 @@
 import { Sequelize } from 'sequelize-typescript'
-import path from 'path'
+import { User } from '../models/User'
+import { Post } from '../models/Post'
+import { PostLike } from '../models/PostLike'
+import { Comment } from '../models/Comment'
+import { CommentLike } from '../models/CommentLike'
+import { PostView } from '../models/PostView'
+import { Notification } from '../models/Notification'
+import { UserPushToken } from '../models/UserPushToken'
+import { SavedPost } from '../models/SavedPost'
+import { Follow } from '../models/Follow'
+import { DirectMessage } from '../models/DirectMessage'
+import { Report } from '../models/Report'
+import { LiveEvent } from '../models/LiveEvent'
+import { Poll } from '../models/Poll'
+import { PollOption } from '../models/PollOption'
+import { PollVote } from '../models/PollVote'
+import { Tag } from '../models/Tag'
+import { Invite } from '../models/Invite'
+import { InteractionPreference } from '../models/InteractionPreference'
+import { CallRoom } from '../models/CallRoom'
+import { Block } from '../models/Block'
 
 if (!process.env.DATABASE_URL) {
   throw new Error('DATABASE_URL is required (Neon Postgres connection string)')
 }
 
-const modelsDir = path.join(__dirname, '../models')
-
 const sequelize = new Sequelize(process.env.DATABASE_URL, {
   dialect: 'postgres',
   logging: process.env.NODE_ENV === 'development' ? console.log : false,
+  // Import classes directly (not file paths) so this works for both ts-node (.ts) and compiled dist (.js)
   models: [
-    path.join(modelsDir, 'User.ts'),
-    path.join(modelsDir, 'Post.ts'),
-    path.join(modelsDir, 'PostLike.ts'),
-    path.join(modelsDir, 'Comment.ts'),
-    path.join(modelsDir, 'CommentLike.ts'),
-    path.join(modelsDir, 'PostView.ts'),
-    path.join(modelsDir, 'Notification.ts'),
-    path.join(modelsDir, 'UserPushToken.ts'),
-    path.join(modelsDir, 'SavedPost.ts'),
-    path.join(modelsDir, 'Follow.ts'),
-    path.join(modelsDir, 'DirectMessage.ts'),
-    path.join(modelsDir, 'Report.ts'),
-    path.join(modelsDir, 'LiveEvent.ts'),
-    path.join(modelsDir, 'Poll.ts'),
-    path.join(modelsDir, 'PollOption.ts'),
-    path.join(modelsDir, 'PollVote.ts'),
-    path.join(modelsDir, 'Tag.ts'),
-    path.join(modelsDir, 'Invite.ts'),
-    path.join(modelsDir, 'InteractionPreference.ts'),
-    path.join(modelsDir, 'CallRoom.ts'),
-    path.join(modelsDir, 'Block.ts'),
+    User,
+    Post,
+    PostLike,
+    Comment,
+    CommentLike,
+    PostView,
+    Notification,
+    UserPushToken,
+    SavedPost,
+    Follow,
+    DirectMessage,
+    Report,
+    LiveEvent,
+    Poll,
+    PollOption,
+    PollVote,
+    Tag,
+    Invite,
+    InteractionPreference,
+    CallRoom,
+    Block,
   ],
   dialectOptions: {
     ssl: {
