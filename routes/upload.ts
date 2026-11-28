@@ -1,159 +1,154 @@
-// // routes/upload.ts
-// import { Router } from 'express'
-// import multer from 'multer'
-// import cloudinary from 'cloudinary'
-// import { requireAuth } from '../middleware/auth'
-
-// const router = Router()
-// const upload = multer({ storage: multer.memoryStorage() })
-
-// router.post('/avatar', requireAuth, upload.single('avatar'), async (req: any, res) => {
-//   if (!req.file) return res.status(400).json({ error: 'No file' })
-
-//   const result = await cloudinary.v2.uploader.upload_stream(
-//     { folder: 'plu-avatars' },
-//     (error, result) => {
-//       if (error) return res.status(500).json({ error: 'Upload failed' })
-//       res.json({ url: result?.secure_url })
-//     }
-//   )
-
-//   req.file.stream.pipe(result)
-// })
-
-// export default router
-
-// routes/upload.ts - WITH SOCKET.IO INTEGRATION (TYPE-SAFE)
-import { Router, Request, Response } from 'express'
+// routes/upload.ts — Neon Object Storage (private bucket + presigned URLs)
+import { Router, Request, Response, NextFunction } from 'express'
 import multer from 'multer'
-import cloudinary from 'cloudinary'
 import { requireAuth } from '../middleware/auth'
 import { User } from '../models/User'
+import { uploadBuffer, getPresignedUrl, deleteObject } from '../utils/s3'
 
 const router = Router()
 
-const upload = multer({ 
+const upload = multer({
   storage: multer.memoryStorage(),
-  limits: {
-    fileSize: 5 * 1024 * 1024, // 5MB limit
-  },
-  fileFilter: (req, file, cb) => {
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
+  fileFilter: (_req, file, cb) => {
     if (!file.mimetype.startsWith('image/')) {
-      cb(new Error('Only image files are allowed'));
-      return;
+      cb(new Error('Only image files are allowed'))
+      return
     }
-    cb(null, true);
-  }
+    cb(null, true)
+  },
 })
 
-// Extended Request interface
 interface AuthRequest extends Request {
   user?: {
-    id: string;
-    name?: string;
-    role?: string;
-    user_metadata?: {
-      role?: string;
-    };
-  };
-  file?: Express.Multer.File;
+    id: string
+    name?: string
+    role?: string
+  }
+  file?: Express.Multer.File
 }
 
-// Upload avatar
-router.post('/avatar', requireAuth, upload.single('avatar'), async (req: AuthRequest, res: Response) => {
-  try {
-    if (!req.user) {
-      return res.status(401).json({ error: 'Authentication required' })
-    }
+/**
+ * POST /upload/avatar
+ * Uploads image to Neon Object Storage (private), stores the object KEY in users.avatar_url,
+ * and returns a short-lived presigned URL the client can use immediately.
+ */
+router.post(
+  '/avatar',
+  requireAuth,
+  upload.single('avatar'),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: 'Authentication required' })
+      }
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' })
+      }
 
-    if (!req.file) {
-      return res.status(400).json({ error: 'No file uploaded' })
-    }
+      const userId = req.user.id
 
-    const userId: string = req.user.id
-
-    // Upload to Cloudinary
-    const result = await new Promise<any>((resolve, reject) => {
-      const uploadStream = cloudinary.v2.uploader.upload_stream(
-        { 
-          folder: 'plu-avatars',
-          transformation: [
-            { width: 400, height: 400, crop: 'fill', gravity: 'face' },
-            { quality: 'auto' }
-          ]
-        },
-        (error, result) => {
-          if (error) {
-            reject(error)
-          } else {
-            resolve(result)
-          }
+      // Optional: delete previous avatar if we stored a key (starts with uploads/ or similar)
+      const existing = await User.findByPk(userId, { attributes: ['avatar_url'] })
+      if (existing?.avatar_url && !existing.avatar_url.startsWith('http')) {
+        try {
+          await deleteObject(existing.avatar_url)
+        } catch (e) {
+          console.warn('Could not delete old avatar key:', existing.avatar_url)
         }
-      )
+      }
 
-      // Convert buffer to stream and pipe to Cloudinary
-      const { Readable } = require('stream')
-      const bufferStream = Readable.from(req.file!.buffer)
-      bufferStream.pipe(uploadStream)
-    })
-
-    // Update user's avatar in database
-    await User.update(
-      { avatar_url: result.secure_url },
-      { where: { id: userId } }
-    )
-
-    // Get updated user
-    const user = await User.findByPk(userId, {
-      attributes: ['id', 'name', 'avatar_url']
-    })
-
-    // ✅ SOCKET.IO - Emit avatar updated event
-    const io = req.app.get('io')
-    if (io && user) {
-      // Notify user
-      io.to(`user:${userId}`).emit('avatar_updated', {
+      const { key } = await uploadBuffer(req.file.buffer, {
+        folder: 'avatars',
+        filename: req.file.originalname || 'avatar.jpg',
+        contentType: req.file.mimetype,
         userId,
-        avatarUrl: result.secure_url,
-        timestamp: Date.now()
       })
 
-      // Notify admins
-      io.to('admins').emit('user_avatar_updated', {
-        userId,
-        userName: user.name,
-        avatarUrl: result.secure_url,
-        timestamp: Date.now()
+      // Store the KEY (not a permanent public URL) in the database
+      await User.update({ avatar_url: key }, { where: { id: userId } })
+
+      // Give the client a temporary URL so the image can be shown right away
+      const signedUrl = await getPresignedUrl(key, 3600) // 1 hour
+
+      const user = await User.findByPk(userId, {
+        attributes: ['id', 'name', 'avatar_url'],
+      })
+
+      // Socket.IO events
+      const io = req.app.get('io')
+      if (io && user) {
+        io.to(`user:${userId}`).emit('avatar_updated', {
+          userId,
+          avatarUrl: signedUrl, // temporary
+          avatarKey: key,
+          timestamp: Date.now(),
+        })
+        io.to('admins').emit('user_avatar_updated', {
+          userId,
+          userName: user.name,
+          avatarUrl: signedUrl,
+          timestamp: Date.now(),
+        })
+      }
+
+      return res.json({
+        success: true,
+        key, // store this long-term
+        url: signedUrl, // use this for immediate display (expires)
+        expiresIn: 3600,
+      })
+    } catch (error) {
+      console.error('Avatar upload error:', error)
+      return res.status(500).json({
+        error: 'Upload failed',
+        details: (error as Error).message,
       })
     }
+  }
+)
 
-    return res.json({ 
-      success: true, 
-      url: result.secure_url 
-    })
+/**
+ * GET /upload/signed-url?key=avatars/userid/xxx.jpg
+ * Returns a fresh presigned GET URL for any private object the caller is allowed to see.
+ * In production you should also check ownership / permissions against the DB.
+ */
+router.get('/signed-url', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const key = req.query.key as string
+    if (!key) {
+      return res.status(400).json({ error: 'key query parameter is required' })
+    }
 
+    // Basic safety: only allow keys under avatars/ or uploads/
+    if (!key.startsWith('avatars/') && !key.startsWith('uploads/')) {
+      return res.status(403).json({ error: 'Invalid key' })
+    }
+
+    const expiresIn = Math.min(Number(req.query.expires) || 3600, 86400)
+    const url = await getPresignedUrl(key, expiresIn)
+
+    return res.json({ success: true, url, expiresIn })
   } catch (error) {
-    console.error('Avatar upload error:', error)
-    return res.status(500).json({ 
-      error: 'Upload failed',
-      details: (error as Error).message 
+    console.error('Signed URL error:', error)
+    return res.status(500).json({
+      error: 'Could not generate signed URL',
+      details: (error as Error).message,
     })
   }
 })
 
-// Upload error handler
-router.use((err: any, req: Request, res: Response, next: any) => {
+// Multer error handler
+router.use((err: any, _req: Request, res: Response, next: NextFunction) => {
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
       return res.status(400).json({ error: 'File too large. Maximum size is 5MB.' })
     }
     return res.status(400).json({ error: err.message })
   }
-  
   if (err.message === 'Only image files are allowed') {
     return res.status(400).json({ error: err.message })
   }
-  
   next(err)
 })
 

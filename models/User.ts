@@ -194,7 +194,7 @@ import { Report } from './Report'
 import { PollVote } from './PollVote'
 import { LiveEvent } from './LiveEvent'
 
-@Table({ tableName: 'users' })
+@Table({ tableName: 'users', defaultScope: { attributes: { exclude: ['password_hash'] } }, scopes: { withPassword: {} } })
 export class User extends Model {
   @Column({
     type: DataType.UUID,
@@ -210,6 +210,10 @@ export class User extends Model {
   @AllowNull(false)
   @Column({ unique: true })
   phone!: string
+
+  // bcrypt hash — never returned by API responses (see User.defaultScope)
+  @Column({ type: DataType.STRING(255), allowNull: true })
+  password_hash?: string
 
   @Default('user')
   @Column
