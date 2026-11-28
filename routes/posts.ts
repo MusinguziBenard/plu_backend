@@ -352,6 +352,26 @@ async function broadcastToAllUsers(
 // =================================
 // 1. PUBLIC ROUTES
 // =================================
+// ULTRA SIMPLE PUBLIC FEED
+// NOTE: must stay above any '/:id' route, or Express treats "public-feed" as an id
+router.get('/public-feed', async (req, res) => {
+  const { page = 1, limit = 20 } = req.query;
+  const offset = (Number(page) - 1) * Number(limit);
+
+  try {
+    const posts = await Post.findAll({
+      where: { status: 'posted' },
+      order: [['created_at', 'DESC']],
+      limit: Number(limit),
+      offset: offset
+    });
+    res.json(posts);
+  } catch (error: any) {
+    console.error('Public feed error:', error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.get('/feed', async (req, res) => {
   const { page = 1, limit = 20 } = req.query
   const offset = (Number(page) - 1) * Number(limit)
@@ -450,25 +470,6 @@ router.post('/:id/view', async (req, res) => {
     res.status(500).json({ error: 'Server error' })
   }
 })
-
-// ULTRA SIMPLE PUBLIC FEED
-router.get('/public-feed', async (req, res) => {
-  const { page = 1, limit = 20 } = req.query;
-  const offset = (Number(page) - 1) * Number(limit);
-
-  try {
-    const posts = await Post.findAll({
-      where: { status: 'posted' },
-      order: [['created_at', 'DESC']],
-      limit: Number(limit),
-      offset: offset
-    });
-    res.json(posts);
-  } catch (error: any) {
-    console.error('Public feed error:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
 
 // 2. PROTECTED ROUTES
 // =================================

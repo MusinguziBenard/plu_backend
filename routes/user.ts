@@ -2,6 +2,7 @@
 // // import { Router } from 'express'
 // // import { requireAuth } from '../middleware/auth'
 // // import { User } from '../models/User'
+import { deleteUserCascade } from '../utils/deleteUser'
 
 // // const router = Router()
 // // router.use(requireAuth)
@@ -232,6 +233,46 @@ router.get('/me', async (req: AuthRequest, res: Response) => {
   }
 })
 
+// ADMIN: GET ALL USERS
+// NOTE: must stay above '/:userId', or Express treats "all" as a user id
+router.get('/all', async (req: AuthRequest, res: Response) => {
+  try {
+    if (!req.user || !isAdmin(req)) {
+      return res.status(403).json({ error: 'Admin only' })
+    }
+
+    const page: number = getNumberQuery(req.query.page, 1)
+    const limit: number = getNumberQuery(req.query.limit, 50)
+    const roleFilter: string | undefined = req.query.role as string | undefined
+
+    const where: any = {}
+    if (roleFilter && isValidRole(roleFilter)) {
+      where.role = roleFilter
+    }
+    
+    const { count, rows: users } = await User.findAndCountAll({
+      where,
+      attributes: ['id', 'name', 'phone', 'role', 'location', 'created_at', 'followers_count', 'following_count'],
+      order: [['created_at', 'DESC']],
+      limit,
+      offset: (page - 1) * limit
+    })
+
+    return res.json({
+      users,
+      pagination: {
+        page,
+        limit,
+        total: count,
+        totalPages: Math.ceil(count / limit)
+      }
+    })
+  } catch (error) {
+    console.error('Get all users error:', error)
+    return res.status(500).json({ error: 'Failed to get users' })
+  }
+})
+
 // GET USER BY ID
 router.get('/:userId', async (req: AuthRequest, res: Response) => {
   try {
@@ -451,45 +492,6 @@ router.get('/search/:query', async (req: AuthRequest, res: Response) => {
   }
 })
 
-// ADMIN: GET ALL USERS
-router.get('/all', async (req: AuthRequest, res: Response) => {
-  try {
-    if (!req.user || !isAdmin(req)) {
-      return res.status(403).json({ error: 'Admin only' })
-    }
-
-    const page: number = getNumberQuery(req.query.page, 1)
-    const limit: number = getNumberQuery(req.query.limit, 50)
-    const roleFilter: string | undefined = req.query.role as string | undefined
-
-    const where: any = {}
-    if (roleFilter && isValidRole(roleFilter)) {
-      where.role = roleFilter
-    }
-    
-    const { count, rows: users } = await User.findAndCountAll({
-      where,
-      attributes: ['id', 'name', 'phone', 'role', 'location', 'created_at', 'followers_count', 'following_count'],
-      order: [['created_at', 'DESC']],
-      limit,
-      offset: (page - 1) * limit
-    })
-
-    return res.json({
-      users,
-      pagination: {
-        page,
-        limit,
-        total: count,
-        totalPages: Math.ceil(count / limit)
-      }
-    })
-  } catch (error) {
-    console.error('Get all users error:', error)
-    return res.status(500).json({ error: 'Failed to get users' })
-  }
-})
-
 // ADMIN: UPDATE USER ROLE
 router.patch('/admin/:userId/role', async (req: AuthRequest, res: Response) => {
   try {
@@ -565,7 +567,7 @@ router.delete('/admin/:userId', async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ error: 'Cannot delete admin users' })
     }
 
-    await user.destroy()
+    await deleteUserCascade(userId)
 
     const io = req.app.get('io')
     if (io) {

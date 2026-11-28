@@ -619,7 +619,10 @@ app.get('/', (req: any, res: any) => {
 // ====================== STARTUP ======================
 const PORT = Number(process.env.PORT) || 10000
 
-sequelize.sync({ alter: true }).then(() => {
+sequelize.sync({ alter: true }).then(async () => {
+  // Group chat stores a placeholder receiver_id (not a real user), so this FK must not exist.
+  // Needed for databases created before the model dropped the constraint.
+  await sequelize.query('ALTER TABLE direct_messages DROP CONSTRAINT IF EXISTS direct_messages_receiver_id_fkey')
   console.log('✅ Database connected')
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 Server running on 0.0.0.0:${PORT}`)

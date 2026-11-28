@@ -28,7 +28,8 @@ export class DirectMessage extends Model {
   })
   receiver_id!: string
 
-  @BelongsTo(() => User, { foreignKey: 'receiver_id', as: 'receiver' })
+  // constraints:false — group-chat messages use a placeholder receiver_id that is not a real user
+  @BelongsTo(() => User, { foreignKey: 'receiver_id', as: 'receiver', constraints: false })
   receiver!: User
 
   @ForeignKey(() => DirectMessage)

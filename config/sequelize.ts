@@ -53,10 +53,10 @@ const sequelize = new Sequelize(process.env.DATABASE_URL, {
     Block,
   ],
   dialectOptions: {
-    ssl: {
-      require: true,
-      rejectUnauthorized: false,
-    },
+    // SSL for Neon/remote DBs; skipped for a local Postgres (localhost / 127.0.0.1)
+    ...(/@(localhost|127\.0\.0\.1)[:\/]/.test(process.env.DATABASE_URL)
+      ? {}
+      : { ssl: { require: true, rejectUnauthorized: false } }),
     connectTimeout: 30000,
   },
   pool: {

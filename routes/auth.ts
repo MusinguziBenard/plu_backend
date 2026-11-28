@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs'
 import { UniqueConstraintError } from 'sequelize'
 import { User } from '../models/User'
 import { requireAuth } from '../middleware/auth'
+import { deleteUserCascade } from '../utils/deleteUser'
 import { signAccessToken, signRefreshToken, verifyToken } from '../utils/jwt'
 
 const router = Router()
@@ -244,7 +245,7 @@ router.post('/change-password', requireAuth, async (req: Request, res: Response)
 router.delete('/delete-account', requireAuth, async (req: Request, res: Response) => {
   try {
     const userId = req.user.id
-    await User.destroy({ where: { id: userId } })
+    await deleteUserCascade(userId)
 
     const io = req.app.get('io')
     if (io) {

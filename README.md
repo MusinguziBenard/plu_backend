@@ -42,3 +42,8 @@ Mobile client: `POST /auth/login` returns `{ token, refreshToken, user }`. Send 
 - Project: `nameless-poetry-58725700` (`plu_back`)
 - Branch: `br-jolly-bread-bhiw9z3m` (production)
 - Region: AWS Europe Central 1 (Frankfurt)
+
+
+## Testing
+
+See `postman/README.md` — a full Postman/Newman suite covering every route.
