@@ -403,7 +403,8 @@ io.on('connection', (socket: any) => {
     }
     
     try {
-      const { Block } = await import('./models/Block')
+      // NodeNext requires explicit .js extension on relative imports
+      const { Block } = await import('./models/Block.js')
       
       await Block.create({
         blocker_id: userId,
@@ -451,7 +452,8 @@ io.on('connection', (socket: any) => {
     }
     
     try {
-      const { Block } = await import('./models/Block')
+      // NodeNext requires explicit .js extension on relative imports
+      const { Block } = await import('./models/Block.js')
       
       await Block.destroy({
         where: {
