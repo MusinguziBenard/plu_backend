@@ -621,15 +621,43 @@ app.get('/', (req: any, res: any) => {
 // ====================== STARTUP ======================
 const PORT = Number(process.env.PORT) || 10000
 
-sequelize.sync({ alter: true }).then(async () => {
-  // Group chat stores a placeholder receiver_id (not a real user), so this FK must not exist.
-  // Needed for databases created before the model dropped the constraint.
-  await sequelize.query('ALTER TABLE direct_messages DROP CONSTRAINT IF EXISTS direct_messages_receiver_id_fkey')
+async function start() {
+  try {
+    await sequelize.query(
+      'ALTER TABLE IF EXISTS direct_messages DROP CONSTRAINT IF EXISTS direct_messages_receiver_id_fkey'
+    )
+  } catch (e: any) {
+    console.warn('Pre-sync FK drop:', e?.message || e)
+  }
+
+  try {
+    await sequelize.sync({ alter: true })
+  } catch (e: any) {
+    console.error('sync({ alter: true }) failed, fallback:', e?.message || e)
+    try {
+      await sequelize.query(
+        'ALTER TABLE IF EXISTS direct_messages DROP CONSTRAINT IF EXISTS direct_messages_receiver_id_fkey'
+      )
+    } catch (_) {}
+    await sequelize.sync()
+  }
+
+  try {
+    await sequelize.query(
+      'ALTER TABLE IF EXISTS direct_messages DROP CONSTRAINT IF EXISTS direct_messages_receiver_id_fkey'
+    )
+  } catch (_) {}
+
   console.log('✅ Database connected')
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 Server running on 0.0.0.0:${PORT}`)
     console.log(`🔌 Socket.IO ready`)
   })
+}
+
+start().catch((err) => {
+  console.error('Fatal startup error:', err)
+  process.exit(1)
 })
 
 export default app

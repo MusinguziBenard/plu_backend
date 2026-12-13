@@ -1,4 +1,4 @@
-// models/DirectMessage.ts - FIXED ASSOCIATIONS
+// models/DirectMessage.ts - NO FK on receiver_id (group chat placeholder)
 import { Table, Column, Model, ForeignKey, BelongsTo, HasMany, CreatedAt, DataType, Default } from 'sequelize-typescript'
 import { User } from './User'
 
@@ -21,14 +21,13 @@ export class DirectMessage extends Model {
   @BelongsTo(() => User, { foreignKey: 'sender_id', as: 'sender' })
   sender!: User
 
-  @ForeignKey(() => User)
+  // NO @ForeignKey — group-chat messages use a placeholder receiver_id
   @Column({
     type: DataType.UUID,
     allowNull: false
   })
   receiver_id!: string
 
-  // constraints:false — group-chat messages use a placeholder receiver_id that is not a real user
   @BelongsTo(() => User, { foreignKey: 'receiver_id', as: 'receiver', constraints: false })
   receiver!: User
 
@@ -39,15 +38,15 @@ export class DirectMessage extends Model {
   })
   parent_message_id!: string | null
 
-  @BelongsTo(() => DirectMessage, { 
-    foreignKey: 'parent_message_id', 
-    as: 'parent'  // This is the parent alias
+  @BelongsTo(() => DirectMessage, {
+    foreignKey: 'parent_message_id',
+    as: 'parent'
   })
   parent!: DirectMessage | null
 
-  @HasMany(() => DirectMessage, { 
-    foreignKey: 'parent_message_id', 
-    as: 'replies'  // This is the replies alias
+  @HasMany(() => DirectMessage, {
+    foreignKey: 'parent_message_id',
+    as: 'replies'
   })
   replies!: DirectMessage[]
 

@@ -9,7 +9,7 @@ const router = Router()
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
   fileFilter: (_req, file, cb) => {
     if (!file.mimetype.startsWith('image/')) {
       cb(new Error('Only image files are allowed'))
@@ -109,6 +109,50 @@ router.post(
 )
 
 /**
+ * POST /upload/media
+ * Upload post images to Neon Object Storage (private).
+ * Returns { key, url, expiresIn }. Store `key` in posts.photo_url.
+ */
+router.post(
+  '/media',
+  requireAuth,
+  upload.single('file'),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: 'Authentication required' })
+      }
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' })
+      }
+
+      const userId = req.user.id
+      const { key } = await uploadBuffer(req.file.buffer, {
+        folder: 'uploads',
+        filename: req.file.originalname || 'media.jpg',
+        contentType: req.file.mimetype,
+        userId,
+      })
+
+      const signedUrl = await getPresignedUrl(key, 3600)
+
+      return res.json({
+        success: true,
+        key,
+        url: signedUrl,
+        expiresIn: 3600,
+      })
+    } catch (error) {
+      console.error('Media upload error:', error)
+      return res.status(500).json({
+        error: 'Upload failed',
+        details: (error as Error).message,
+      })
+    }
+  }
+)
+
+/**
  * GET /upload/signed-url?key=avatars/userid/xxx.jpg
  * Returns a fresh presigned GET URL for any private object the caller is allowed to see.
  * In production you should also check ownership / permissions against the DB.
@@ -142,7 +186,7 @@ router.get('/signed-url', requireAuth, async (req: AuthRequest, res: Response) =
 router.use((err: any, _req: Request, res: Response, next: NextFunction) => {
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ error: 'File too large. Maximum size is 5MB.' })
+      return res.status(400).json({ error: 'File too large. Maximum size is 10MB.' })
     }
     return res.status(400).json({ error: err.message })
   }
