@@ -34,9 +34,17 @@ export class Advert extends Model {
   @Column(DataType.TEXT)
   image_url!: string
 
-  /** Optional deep-link or external URL when user taps the banner */
+  /** Optional deep-link or external URL when user taps the banner / action button */
   @Column(DataType.TEXT)
   link_url?: string
+
+  /**
+   * Optional CTA button label on the banner.
+   * Examples: "Visit", "Download", "Apply", "Learn more", "Get app"
+   * Leave null/empty for image-only banners (tap still uses link_url if set).
+   */
+  @Column(DataType.STRING(40))
+  action_label?: string
 
   @Default('product')
   @Column(DataType.ENUM('app', 'software', 'product', 'service', 'other'))
