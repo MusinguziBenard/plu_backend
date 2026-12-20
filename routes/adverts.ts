@@ -166,7 +166,7 @@ router.get('/admin/all', async (req: AuthRequest, res: Response) => {
     })
   } catch (error) {
     console.error('Admin list adverts error:', error)
-    return res.status(500).json({ error: 'Failed to list adverts' })
+    return res.status(500).json({ error: 'Failed to list adverts', details: (error as Error).message })
   }
 })
 
@@ -232,7 +232,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
     return res.status(201).json({ success: true, advert })
   } catch (error) {
     console.error('Create advert error:', error)
-    return res.status(500).json({ error: 'Failed to create advert' })
+    return res.status(500).json({ error: 'Failed to create advert', details: (error as Error).message })
   }
 })
 
@@ -296,7 +296,7 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
     return res.json({ success: true, advert })
   } catch (error) {
     console.error('Update advert error:', error)
-    return res.status(500).json({ error: 'Failed to update advert' })
+    return res.status(500).json({ error: 'Failed to update advert', details: (error as Error).message })
   }
 })
 
@@ -324,7 +324,7 @@ router.delete('/:id', async (req: AuthRequest, res: Response) => {
     return res.json({ success: true, message: 'Advert deleted' })
   } catch (error) {
     console.error('Delete advert error:', error)
-    return res.status(500).json({ error: 'Failed to delete advert' })
+    return res.status(500).json({ error: 'Failed to delete advert', details: (error as Error).message })
   }
 })
 

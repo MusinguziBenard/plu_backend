@@ -6,6 +6,7 @@ import cors from 'cors'
 import http from 'http'
 import { Server } from 'socket.io'
 import sequelize from './config/sequelize'
+import { Advert } from './models/Advert'
 
 // ALL ROUTE IMPORTS
 import authRoutes from './routes/auth'
@@ -668,6 +669,14 @@ async function start() {
       'ALTER TABLE IF EXISTS direct_messages DROP CONSTRAINT IF EXISTS direct_messages_receiver_id_fkey'
     )
   } catch (_) {}
+
+  // Make sure the adverts table is up to date even if the global sync above fell back to a
+  // non-altering sync (that leaves older tables without newer columns -> 500s on /api/adverts).
+  try {
+    await Advert.sync({ alter: true })
+  } catch (e: any) {
+    console.error('Advert.sync({ alter: true }) failed — run migrations/2026-12-20-adverts.sql:', e?.message || e)
+  }
 
   console.log('✅ Database connected')
   server.listen(PORT, '0.0.0.0', () => {
