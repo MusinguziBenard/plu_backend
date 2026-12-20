@@ -460,10 +460,11 @@ protectedRouter.post('/:id/view', async (req, res) => {
 protectedRouter.patch('/:id', async (req, res) => {
   try {
     const userId = req.user.id
+    const isAdmin = req.user.role === 'admin'
     const event = await LiveEvent.findByPk(req.params.id)
     if (!event) return res.status(404).json({ error: 'Event not found' })
 
-    if (event.created_by !== userId) {
+    if (event.created_by !== userId && !isAdmin) {
       return res.status(403).json({ error: 'Unauthorized' })
     }
 
@@ -487,10 +488,11 @@ protectedRouter.patch('/:id', async (req, res) => {
 protectedRouter.delete('/:id', async (req, res) => {
   try {
     const userId = req.user.id
+    const isAdmin = req.user.role === 'admin'
     const event = await LiveEvent.findByPk(req.params.id)
     if (!event) return res.status(404).json({ error: 'Event not found' })
 
-    if (event.created_by !== userId) {
+    if (event.created_by !== userId && !isAdmin) {
       return res.status(403).json({ error: 'Unauthorized' })
     }
 

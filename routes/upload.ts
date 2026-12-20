@@ -20,6 +20,19 @@ const upload = multer({
   },
 })
 
+// Post media: photos and videos, up to 60MB (memory storage — keep an eye on RAM on small plans)
+const uploadMediaFile = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 60 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (!file.mimetype.startsWith('image/') && !file.mimetype.startsWith('video/')) {
+      cb(new Error('Only image or video files are allowed'))
+      return
+    }
+    cb(null, true)
+  },
+})
+
 interface AuthRequest extends Request {
   user?: {
     id: string
@@ -117,7 +130,7 @@ router.post(
 router.post(
   '/media',
   requireAuth,
-  upload.single('file'),
+  uploadMediaFile.single('file'),
   async (req: AuthRequest, res: Response) => {
     try {
       if (!req.user) {
@@ -208,11 +221,11 @@ router.get('/file', async (req: Request, res: Response) => {
 router.use((err: any, _req: Request, res: Response, next: NextFunction) => {
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ error: 'File too large. Maximum size is 10MB.' })
+      return res.status(400).json({ error: 'File too large (avatars max 10MB, post media max 60MB).' })
     }
     return res.status(400).json({ error: err.message })
   }
-  if (err.message === 'Only image files are allowed') {
+  if (err.message === 'Only image files are allowed' || err.message === 'Only image or video files are allowed') {
     return res.status(400).json({ error: err.message })
   }
   next(err)

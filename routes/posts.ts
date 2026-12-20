@@ -6,6 +6,7 @@
 // import { PostView } from '../models/PostView'
 // import { pushService } from '../services/expoPushNotification'
 // import { Op } from 'sequelize'
+import { isStorageKey, signKey } from '../utils/mediaUrl'
 
 // const router = Router()
 
@@ -516,7 +517,7 @@ protectedRouter.post('/create', async (req: any, res) => {
       post.id,
       'New Post Needs Review',
       `${req.user.name || 'A user'} submitted: "${title.substring(0, 50)}"`,
-      media_url,
+      isStorageKey(media_url) ? await signKey(media_url).catch(() => undefined) : media_url,
       { postId: post.id, action: 'review' }
     )
   }
