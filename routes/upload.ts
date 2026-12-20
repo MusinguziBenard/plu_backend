@@ -4,6 +4,7 @@ import multer from 'multer'
 import { requireAuth } from '../middleware/auth'
 import { User } from '../models/User'
 import { uploadBuffer, getPresignedUrl, deleteObject } from '../utils/s3'
+import { isStorageKey, signKey } from '../utils/mediaUrl'
 
 const router = Router()
 
@@ -165,7 +166,7 @@ router.get('/signed-url', requireAuth, async (req: AuthRequest, res: Response) =
     }
 
     // Basic safety: only allow keys under avatars/ or uploads/
-    if (!key.startsWith('avatars/') && !key.startsWith('uploads/')) {
+    if (!isStorageKey(key)) {
       return res.status(403).json({ error: 'Invalid key' })
     }
 
@@ -179,6 +180,27 @@ router.get('/signed-url', requireAuth, async (req: AuthRequest, res: Response) =
       error: 'Could not generate signed URL',
       details: (error as Error).message,
     })
+  }
+})
+
+/**
+ * GET /upload/file?key=uploads/<user>/<uuid>.jpg   (PUBLIC)
+ * 302-redirects to a presigned URL. Lets <Image source={{ uri }}> work with just a storage key,
+ * e.g. for responses cached on a device before signing existed. Keys are unguessable UUID paths and
+ * the feed is public anyway; only upload prefixes are served.
+ */
+router.get('/file', async (req: Request, res: Response) => {
+  try {
+    const key = String(req.query.key || '').replace(/^\/+/, '')
+    if (!key || key.includes('..') || !isStorageKey(key)) {
+      return res.status(400).json({ error: 'Invalid key' })
+    }
+    const url = await signKey(key)
+    res.set('Cache-Control', 'public, max-age=3600')
+    return res.redirect(302, url)
+  } catch (error) {
+    console.error('File redirect error:', error)
+    return res.status(500).json({ error: 'Could not resolve file' })
   }
 })
 

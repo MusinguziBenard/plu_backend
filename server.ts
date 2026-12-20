@@ -27,6 +27,7 @@ import invitesRoutes from './routes/invites'
 import priorityFeedRoutes from './routes/priorityFeed'
 import interactionPreferencesRoutes from './routes/interactionPreferences'
 import uploadRoutes from './routes/upload'
+import { resolveMediaDeep } from './utils/mediaUrl'
 
 // ========== NEW CALLING ROUTES ==========
 import turnRoutes from './routes/turn'
@@ -55,6 +56,21 @@ const io = new Server(server, {
 app.use(cors())
 app.use(express.json({ limit: '50mb' }))
 app.use(express.urlencoded({ extended: true, limit: '50mb' }))
+
+// Sign private-bucket keys (photo_url, avatar_url, ...) in every JSON response so the app can display them.
+app.use('/api', (_req, res, next) => {
+  const originalJson = res.json.bind(res)
+  res.json = ((body: any) => {
+    resolveMediaDeep(body)
+      .then((resolved) => originalJson(resolved))
+      .catch((err) => {
+        console.warn('media resolve failed, sending raw body:', err?.message)
+        originalJson(body)
+      })
+    return res
+  }) as any
+  next()
+})
 
 // Make io + onlineUsers accessible to all routes
 app.set('io', io)

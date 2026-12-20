@@ -56,7 +56,8 @@ export async function uploadBuffer(
  */
 export async function getPresignedUrl(
   key: string,
-  expiresInSeconds = 3600
+  expiresInSeconds = 3600,
+  signingDate?: Date
 ): Promise<string> {
   const url = await getSignedUrl(
     s3,
@@ -64,7 +65,7 @@ export async function getPresignedUrl(
       Bucket: BUCKET,
       Key: key,
     }),
-    { expiresIn: expiresInSeconds }
+    { expiresIn: expiresInSeconds, ...(signingDate ? { signingDate } : {}) }
   )
   return url
 }

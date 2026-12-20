@@ -373,20 +373,25 @@ router.get('/public-feed', async (req, res) => {
 });
 
 router.get('/feed', async (req, res) => {
-  const { page = 1, limit = 20 } = req.query
-  const offset = (Number(page) - 1) * Number(limit)
-  
-  const posts = await Post.findAll({
-    where: { status: 'posted' },
-    include: [{ 
-      model: require('../models/User').User, 
-      attributes: ['name', 'avatar_url', 'location'] 
-    }],
-    order: [['created_at', 'DESC']],
-    limit: Number(limit),
-    offset
-  })
-  res.json(posts)
+  try {
+    const { page = 1, limit = 20 } = req.query
+    const offset = (Number(page) - 1) * Number(limit)
+
+    const posts = await Post.findAll({
+      where: { status: 'posted' },
+      include: [{
+        model: require('../models/User').User,
+        attributes: ['id', 'name', 'avatar_url', 'location']
+      }],
+      order: [['created_at', 'DESC']],
+      limit: Number(limit),
+      offset
+    })
+    res.json(posts)
+  } catch (error: any) {
+    console.error('Feed error:', error.message)
+    res.status(500).json({ error: 'Failed to load feed' })
+  }
 })
 
 // Get poll for a post

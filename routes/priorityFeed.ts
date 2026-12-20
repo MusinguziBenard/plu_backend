@@ -213,6 +213,7 @@ router.get('/', async (req, res) => {
         { model: PostLike, attributes: ['user_id'] },
         { model: Comment, attributes: ['id'] }
       ],
+      order: [['created_at', 'DESC']],
       limit: Number(limit),
       offset
     })
