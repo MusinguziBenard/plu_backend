@@ -47,3 +47,51 @@ Mobile client: `POST /auth/login` returns `{ token, refreshToken, user }`. Send 
 ## Testing
 
 See `postman/README.md` — a full Postman/Newman suite covering every route.
+
+---
+
+## 2026-12-20 Updates (Realtime + BUBU Ads + User Control)
+
+### Pure WebSocket only
+Socket.IO is configured with `transports: ['websocket']` and `allowUpgrades: false`.  
+**No HTTP long-polling.** This prevents battery/memory drain on mobile clients.
+
+Clients **must** connect with WebSocket only, e.g.:
+```js
+io(url, { transports: ['websocket'], upgrade: false })
+```
+
+### BUBU Adverts (Buy Uganda Build Uganda)
+Admin-managed promotional banners for apps, software, products, services.
+
+| Method | Path | Who | Description |
+|--------|------|-----|-------------|
+| GET | `/api/adverts` | Anyone | List currently live banners (priority DESC) |
+| POST | `/api/adverts/:id/click` | Anyone | Record a click |
+| POST | `/api/adverts/:id/impression` | Anyone | Record an impression |
+| GET | `/api/adverts/admin/all` | Admin | All adverts (incl. inactive) |
+| POST | `/api/adverts` | Admin | Create banner |
+| PATCH | `/api/adverts/:id` | Admin | Update banner |
+| DELETE | `/api/adverts/:id` | Admin | Delete banner |
+
+**Realtime events** (broadcast):
+- `advert_created` / `advert_updated` / `advert_deleted`
+- Admin room also receives `admin_advert_*` variants
+
+Client can `socket.emit('join_adverts')` if desired.
+
+### User suspension
+Users now have `status: 'active' | 'suspended'` (default `active`).
+
+| Method | Path | Description |
+|--------|------|-------------|
+| PATCH | `/api/user/admin/:userId/suspend` | Suspend (blocks all authenticated requests) |
+| PATCH | `/api/user/admin/:userId/unsuspend` | Reinstate |
+
+Suspended users receive `403 ACCOUNT_SUSPENDED` on any protected route.  
+Realtime: `account_suspended` / `account_unsuspended` / `force_disconnect`.
+
+Existing admin endpoints (role change, delete) remain unchanged and fully functional.
+
+### Integrity
+All previous routes, models, socket events, and cascade-delete logic are preserved.

@@ -32,17 +32,19 @@ import uploadRoutes from './routes/upload'
 import turnRoutes from './routes/turn'
 import callsRoutes from './routes/calls'
 import blocksRoutes from './routes/blocks'
+import advertsRoutes from './routes/adverts'
 
 const app = express()
 const server = http.createServer(app)
 
-// Socket.IO - Mobile app friendly
+// Socket.IO — WebSocket ONLY (no long-polling). Saves battery & memory on mobile.
 const io = new Server(server, {
   cors: {
     origin: "*",
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH"]
   },
-  transports: ['polling', 'websocket'],
+  transports: ['websocket'],          // ← pure WebSocket, no HTTP polling
+  allowUpgrades: false,               // never fall back to polling
   pingTimeout: 60000,
   pingInterval: 25000,
   connectTimeout: 45000,
@@ -54,12 +56,13 @@ app.use(cors())
 app.use(express.json({ limit: '50mb' }))
 app.use(express.urlencoded({ extended: true, limit: '50mb' }))
 
-// Make io accessible to all routes
+// Make io + onlineUsers accessible to all routes
 app.set('io', io)
 
 // ====================== SOCKET.IO - ALL EVENTS ======================
 const onlineUsers = new Map<string, string>()
 const activeCalls = new Map<string, any>()
+app.set('onlineUsers', onlineUsers)
 
 io.on('connection', (socket: any) => {
   console.log(`🔌 Connected: ${socket.id}`)
@@ -82,6 +85,7 @@ io.on('connection', (socket: any) => {
   socket.on('leave_event', (eventId: string) => { if (eventId) socket.leave(`event:${eventId}`) })
   socket.on('join_admin', () => { if (socket.userId) socket.join('admins') })
   socket.on('join_feed', () => { if (socket.userId) socket.join(`feed:${socket.userId}`) })
+  socket.on('join_adverts', () => { socket.join('adverts') })
 
   // ========== POST EVENTS ==========
   socket.on('like_post', (data: any) => {
@@ -510,6 +514,7 @@ app.use('/api/upload', uploadRoutes)
 app.use('/api/turn', turnRoutes)
 app.use('/api/calls', callsRoutes)
 app.use('/api/blocks', blocksRoutes)
+app.use('/api/adverts', advertsRoutes)
 
 // Health check
 app.get('/ping', (req: any, res: any) => res.status(200).send('pong'))

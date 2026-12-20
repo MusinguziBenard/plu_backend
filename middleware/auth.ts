@@ -31,15 +31,20 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
   try {
     const payload = await verifyToken(authHeader.slice(7), 'access')
     const user = await User.findByPk(payload.sub as string, {
-      attributes: ['id', 'name', 'phone', 'role'],
+      attributes: ['id', 'name', 'phone', 'role', 'status'],
     })
     if (!user) return res.status(401).json({ error: 'Account no longer exists' })
+
+    if ((user as any).status === 'suspended') {
+      return res.status(403).json({ error: 'Account suspended', code: 'ACCOUNT_SUSPENDED' })
+    }
 
     req.user = {
       id: user.id,
       name: user.name,
       phone: user.phone,
       role: user.role || 'user',
+      status: (user as any).status || 'active',
     } as AuthUser
     return next()
   } catch {

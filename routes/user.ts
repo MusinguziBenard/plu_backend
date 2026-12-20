@@ -219,7 +219,7 @@ router.get('/me', async (req: AuthRequest, res: Response) => {
     }
 
     const user = await User.findByPk(req.user.id, {
-      attributes: ['id', 'name', 'phone', 'role', 'location', 'bio', 'avatar_url', 'created_at', 'followers_count', 'following_count']
+      attributes: ['id', 'name', 'phone', 'role', 'status', 'location', 'bio', 'avatar_url', 'created_at', 'followers_count', 'following_count']
     })
 
     if (!user) {
@@ -252,7 +252,7 @@ router.get('/all', async (req: AuthRequest, res: Response) => {
     
     const { count, rows: users } = await User.findAndCountAll({
       where,
-      attributes: ['id', 'name', 'phone', 'role', 'location', 'created_at', 'followers_count', 'following_count'],
+      attributes: ['id', 'name', 'phone', 'role', 'status', 'location', 'created_at', 'followers_count', 'following_count'],
       order: [['created_at', 'DESC']],
       limit,
       offset: (page - 1) * limit
@@ -546,6 +546,99 @@ router.patch('/admin/:userId/role', async (req: AuthRequest, res: Response) => {
   } catch (error) {
     console.error('Update role error:', error)
     return res.status(500).json({ error: 'Failed to update role' })
+  }
+})
+
+// ADMIN: SUSPEND USER
+router.patch('/admin/:userId/suspend', async (req: AuthRequest, res: Response) => {
+  try {
+    if (!req.user || !isAdmin(req)) {
+      return res.status(403).json({ error: 'Admin only' })
+    }
+
+    const userId: string = getParam(req.params, 'userId')
+    const user = await User.findByPk(userId)
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' })
+    }
+
+    if (user.role === 'admin') {
+      return res.status(400).json({ error: 'Cannot suspend admin users' })
+    }
+
+    if ((user as any).status === 'suspended') {
+      return res.json({ success: true, message: 'User already suspended', user: { id: user.id, status: 'suspended' } })
+    }
+
+    ;(user as any).status = 'suspended'
+    await user.save()
+
+    const io = req.app.get('io')
+    if (io) {
+      io.to(`user:${userId}`).emit('account_suspended', {
+        message: 'Your account has been suspended by an administrator',
+        timestamp: Date.now()
+      })
+      // Force disconnect if they are online
+      const socketId = (req.app.get('onlineUsers') as Map<string, string> | undefined)?.get(userId)
+      if (socketId) {
+        io.to(socketId).emit('force_disconnect', { reason: 'account_suspended' })
+      }
+      io.to('admins').emit('user_suspended', {
+        userId,
+        suspendedBy: req.user.id,
+        timestamp: Date.now()
+      })
+    }
+
+    return res.json({
+      success: true,
+      message: 'User suspended',
+      user: { id: user.id, name: user.name, status: 'suspended' }
+    })
+  } catch (error) {
+    console.error('Suspend user error:', error)
+    return res.status(500).json({ error: 'Failed to suspend user' })
+  }
+})
+
+// ADMIN: UNSUSPEND USER
+router.patch('/admin/:userId/unsuspend', async (req: AuthRequest, res: Response) => {
+  try {
+    if (!req.user || !isAdmin(req)) {
+      return res.status(403).json({ error: 'Admin only' })
+    }
+
+    const userId: string = getParam(req.params, 'userId')
+    const user = await User.findByPk(userId)
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' })
+    }
+
+    ;(user as any).status = 'active'
+    await user.save()
+
+    const io = req.app.get('io')
+    if (io) {
+      io.to(`user:${userId}`).emit('account_unsuspended', {
+        message: 'Your account has been reinstated',
+        timestamp: Date.now()
+      })
+      io.to('admins').emit('user_unsuspended', {
+        userId,
+        unsuspendedBy: req.user.id,
+        timestamp: Date.now()
+      })
+    }
+
+    return res.json({
+      success: true,
+      message: 'User unsuspended',
+      user: { id: user.id, name: user.name, status: 'active' }
+    })
+  } catch (error) {
+    console.error('Unsuspend user error:', error)
+    return res.status(500).json({ error: 'Failed to unsuspend user' })
   }
 })
 

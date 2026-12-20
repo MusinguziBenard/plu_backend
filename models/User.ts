@@ -219,6 +219,11 @@ export class User extends Model {
   @Column
   role!: 'user' | 'admin'
 
+  /** active = normal access, suspended = blocked by admin (cannot login / use app) */
+  @Default('active')
+  @Column
+  status!: 'active' | 'suspended'
+
   @Column
   location?: string
 

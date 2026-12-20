@@ -124,6 +124,10 @@ router.post('/login', async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'Invalid phone or password' })
     }
 
+    if ((user as any).status === 'suspended') {
+      return res.status(403).json({ error: 'Account suspended', code: 'ACCOUNT_SUSPENDED' })
+    }
+
     failures.delete(key)
 
     const userInfo = {
@@ -131,6 +135,7 @@ router.post('/login', async (req: Request, res: Response) => {
       name: user.name,
       phone: user.phone,
       role: user.role || 'user',
+      status: (user as any).status || 'active',
     }
 
     const io = req.app.get('io')
@@ -184,8 +189,11 @@ router.post('/refresh', async (req: Request, res: Response) => {
   }
   try {
     const payload = await verifyToken(refreshToken, 'refresh')
-    const user = await User.findByPk(payload.sub as string, { attributes: ['id', 'role'] })
+    const user = await User.findByPk(payload.sub as string, { attributes: ['id', 'role', 'status'] })
     if (!user) return res.status(401).json({ error: 'Account no longer exists' })
+    if ((user as any).status === 'suspended') {
+      return res.status(403).json({ error: 'Account suspended', code: 'ACCOUNT_SUSPENDED' })
+    }
     return res.json({ success: true, ...(await issueTokens(user)) })
   } catch {
     return res.status(401).json({ error: 'Session expired, please login again' })

@@ -20,6 +20,7 @@ import { Invite } from '../models/Invite'
 import { InteractionPreference } from '../models/InteractionPreference'
 import { CallRoom } from '../models/CallRoom'
 import { Block } from '../models/Block'
+import { Advert } from '../models/Advert'
 
 if (!process.env.DATABASE_URL) {
   throw new Error('DATABASE_URL is required (Neon Postgres connection string)')
@@ -51,6 +52,7 @@ const sequelize = new Sequelize(process.env.DATABASE_URL, {
     InteractionPreference,
     CallRoom,
     Block,
+    Advert,
   ],
   dialectOptions: {
     // SSL for Neon/remote DBs; skipped for a local Postgres (localhost / 127.0.0.1)
